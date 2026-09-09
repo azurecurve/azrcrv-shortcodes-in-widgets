@@ -2,16 +2,16 @@
 /**
  * ------------------------------------------------------------------------------
  * Plugin Name:		Shortcodes in Widgets
- * Description:		Allows shortcodes to be used in widgets
- * Version:			1.2.6
+ * Description:		Allows shortcodes to be used in widgets.
+ * Version:			2.0.0
  * Requires CP:		1.0
- * Requires PHP:	7.4
+ * Requires PHP:	8.2
  * Author:			azurecurve
  * Author URI:		https://development.azurecurve.co.uk/classicpress-plugins/
  * Plugin URI:		https://development.azurecurve.co.uk/classicpress-plugins/shortcodes-in-widgets/
  * Donate link:		https://development.azurecurve.co.uk/support-development/
- * Text Domain:		shortcodes-in-widgets
- * Domain Path:		/languages
+ * Text Domain:		azrcrv-siw
+ * Domain Path:		/assets/languages
  * License:			GPLv2 or later
  * License URI:		http://www.gnu.org/licenses/gpl-2.0.html
  * ------------------------------------------------------------------------------
@@ -22,161 +22,97 @@
  * ------------------------------------------------------------------------------
  */
 
-// Prevent direct access.
-if (!defined('ABSPATH')){
+/**
+ * Declare the Namespace.
+ */
+namespace azurecurve\ShortcodesInWidgets;
+
+/**
+ * Prevent direct access.
+ */
+if ( ! defined( 'ABSPATH' ) ) {
 	die();
 }
 
-// include plugin menu
-require_once(dirname( __FILE__).'/pluginmenu/menu.php');
-add_action('admin_init', 'azrcrv_create_plugin_menu_siw');
+/**
+ * Define constants.
+ */
+const DEVELOPER_SHORTNAME = 'azurecurve';
+const DEVELOPER_NAME      = DEVELOPER_SHORTNAME . ' | Development';
+const DEVELOPER_RAW_LINK  = 'https://development.azurecurve.co.uk/classicpress-plugins/';
+const DEVELOPER_LINK      = '<a href="' . DEVELOPER_RAW_LINK . '">' . DEVELOPER_NAME . '</a>';
 
-// include update client
-require_once(dirname(__FILE__).'/libraries/updateclient/UpdateClient.class.php');
+const PLUGIN_NAME       = 'Shortcodes in Widgets';
+const PLUGIN_SHORT_SLUG = 'shortcodes-in-widgets';
+const PLUGIN_SLUG       = 'azrcrv-' . PLUGIN_SHORT_SLUG;
+const PLUGIN_HYPHEN     = 'azrcrv-siw';
+const PLUGIN_UNDERSCORE = 'azrcrv_siw';
+const PLUGIN_FILE       = __FILE__;
+
+// Option name under which the widget-area shortcode-support toggles are
+// stored (see includes/functions-settings.php).
+const SETTINGS_OPTION_NAME = PLUGIN_HYPHEN;
 
 /**
- * Setup actions and filters.
+ * Load the remote update client, which integrates with azurecurve's own
+ * Update Manager server so this plugin updates the same way as the rest of
+ * the azurecurve plugin family.
  *
- * @since 1.0.0
- *
+ * NOTE: this is an older revision of the Update Manager client than the one
+ * bundled with some other azurecurve plugins, and is deliberately left
+ * untouched here - it already self-registers via
+ * UpdateClient::get_instance() under this same namespace at the bottom of
+ * the file, exactly as it did before this upgrade.
  */
-// add actions
-add_action('admin_menu', 'azrcrv_siw_create_admin_menu');
-add_action('plugins_loaded', 'azrcrv_siw_load_languages');
-
-// add filters
-add_filter('widget_text', 'shortcode_unautop');
-add_filter('widget_text', 'do_shortcode');
-add_filter('plugin_action_links', 'azrcrv_siw_add_plugin_action_link', 10, 2);
-add_filter('codepotent_update_manager_image_path', 'azrcrv_siw_custom_image_path');
-add_filter('codepotent_update_manager_image_url', 'azrcrv_siw_custom_image_url');
+require_once dirname( PLUGIN_FILE ) . '/libraries/updateclient/UpdateClient.class.php';
 
 /**
- * Load language files.
- *
- * @since 1.0.0
- *
+ * Load activation/deactivation functions.
  */
-function azrcrv_siw_load_languages() {
-    $plugin_rel_path = basename(dirname(__FILE__)).'/languages';
-    load_plugin_textdomain('shortcodes-in-widgets', false, $plugin_rel_path);
-}
+require_once dirname( PLUGIN_FILE ) . '/includes/functions-activation.php';
 
 /**
- * Custom plugin image path.
- *
- * @since 1.2.0
- *
+ * Load settings (widget-area shortcode-support toggles) functions.
  */
-function azrcrv_siw_custom_image_path($path){
-    if (strpos($path, 'azrcrv-shortcodes-in-widgets') !== false){
-        $path = plugin_dir_path(__FILE__).'assets/pluginimages';
-    }
-    return $path;
-}
+require_once dirname( PLUGIN_FILE ) . '/includes/functions-settings.php';
 
 /**
- * Custom plugin image url.
- *
- * @since 1.2.0
- *
+ * Load the filters that actually add shortcode support to widgets, based on
+ * the saved settings.
  */
-function azrcrv_siw_custom_image_url($url){
-    if (strpos($url, 'azrcrv-shortcodes-in-widgets') !== false){
-        $url = plugin_dir_url(__FILE__).'assets/pluginimages';
-    }
-    return $url;
-}
+require_once dirname( PLUGIN_FILE ) . '/includes/functions-shortcodes.php';
 
 /**
- * Add Shortcodes in Widgets action link on plugins page.
- *
- * @since 1.0.0
- *
+ * Load admin menu functions.
  */
-function azrcrv_siw_add_plugin_action_link($links, $file){
-	static $this_plugin;
-
-	if (!$this_plugin){
-		$this_plugin = plugin_basename(__FILE__);
-	}
-
-	if ($file == $this_plugin){
-		$settings_link = '<a href="'.admin_url('admin.php?page=azrcrv-siw').'"><img src="'.plugins_url('/pluginmenu/images/logo.svg', __FILE__).'" style="padding-top: 2px; margin-right: -5px; height: 16px; width: 16px;" alt="azurecurve" />'.esc_html__('Settings' ,'shortcodes-in-widgets').'</a>';
-		array_unshift($links, $settings_link);
-	}
-
-	return $links;
-}
+require_once dirname( PLUGIN_FILE ) . '/includes/functions-menu.php';
 
 /**
- * Add RSS Feed menu to plugin menu.
- *
- * @since 1.0.0
- *
+ * Load custom plugin icon/banner path functions, used by Update Manager.
  */
-function azrcrv_siw_create_admin_menu(){
-	//global $admin_page_hooks;
-	
-	add_submenu_page("azrcrv-plugin-menu"
-						,esc_html__("Shortcodes in Widgets Settings", "shortcodes-in-widgets")
-						,esc_html__("Shortcodes in Widgets", "shortcodes-in-widgets")
-						,'manage_options'
-						,'azrcrv-siw'
-						,'azrcrv_siw_settings');
-}
+require_once dirname( PLUGIN_FILE ) . '/includes/functions-plugin-images.php';
 
 /**
- * Display Settings page.
- *
- * @since 1.0.0
- *
+ * Load the shared azurecurve cross-plugin menu: populates this plugin's
+ * entry into the shared directory of azurecurve plugins, and (if not
+ * already added by another azurecurve plugin on this site) registers the
+ * shared top-level "azurecurve" admin menu page that lists them all.
  */
-function azrcrv_siw_settings(){
-	if (!current_user_can('manage_options')){
-		$error = new WP_Error('not_found', esc_html__('You do not have sufficient permissions to access this page.' , 'azrcrv-rssf'), array('response' => '200'));
-		if(is_wp_error($error)){
-			wp_die($error, '', $error->get_error_data());
-		}
-	}
-	?>
-	
-	<div id="azrcrv-siw-general" class="wrap">
-		<h1>
-			<?php
-				echo '<a href="https://development.azurecurve.co.uk/classicpress-plugins/"><img src="'.plugins_url('/pluginmenu/images/logo.svg', __FILE__).'" style="padding-right: 6px; height: 20px; width: 20px;" alt="azurecurve" /></a>';
-				esc_html_e(get_admin_page_title());
-			?>
-		</h1>
-		<p>
-			<?php esc_html_e('This plugin allows shortcodes to be used in widgets.', ''); ?>
-		</p>
-		<p>
-			azurecurve <?php esc_html_e('has a sister plugin to this one which allows shortcodes to be used in comments:', 'shortcodes-in-widgets'); ?>
-			<ul class='azrcrv-plugin-index'>
-				<li>
-					<?php
-					if (azrcrv_siw_is_plugin_active('azrcrv-shortcodes-in-comments/azrcrv-shortcodes-in-comments.php')){
-						echo "<a href='admin.php?page=azrcrv-sic' class='azrcrv-plugin-index'>Shortcodes in Comments</a>";
-					}else{
-						echo "<a href='https://development.azurecurve.co.uk/classicpress-plugins/shortcodes-in-comments/' class='azrcrv-plugin-index'>Shortcodes in Comments</a>";
-					}
-					?>
-				</li>
-			</ul>
-		</p>
-	</div>
-	<?php
-}
+require_once dirname( PLUGIN_FILE ) . '/includes/azurecurve-menu-populate.php';
+require_once dirname( PLUGIN_FILE ) . '/includes/azurecurve-menu-display.php';
 
 /**
- * Check if function active (included due to standard function failing due to order of load).
- *
- * @since 1.0.0
- *
+ * Load admin script/style enqueue functions.
  */
-function azrcrv_siw_is_plugin_active($plugin){
-    return in_array($plugin, (array) get_option('active_plugins', array()));
-}
+require_once dirname( PLUGIN_FILE ) . '/includes/functions-scripts.php';
 
-?>
+/**
+ * Load language functions.
+ */
+require_once dirname( PLUGIN_FILE ) . '/includes/functions-language.php';
+
+/**
+ * Load setup of activation/deactivation hooks, actions and filters. This is
+ * required last, since it references functions declared in the files above.
+ */
+require_once dirname( PLUGIN_FILE ) . '/includes/setup.php';
